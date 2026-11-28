@@ -126,6 +126,28 @@ jobs:
           find dl -size -1024c -exec ls -l {} \;
           find dl -size -1024c -exec rm -f {} \;
 
+      - name: Prepare mt76 and patch txpower
+        run: |
+          cd openwrt/
+          echo "=== 解压 mt76 源码并准备构建环境 ==="
+          make package/kernel/mt76/prepare V=s 2>&1 | tail -30 || true
+          MT76_INIT=$(find build_dir -path "*mt7615/init.c" 2>/dev/null | head -1)
+          echo "init.c => ${MT76_INIT}"
+          if [ -n "$MT76_INIT" ]; then
+            sed -i 's|target_power = max(target_power, eep\[index\]);|eep[index] = 0x14; target_power = max(target_power, eep[index]);|' "$MT76_INIT"
+            if grep -q "eep\[index\] = 0x14" "$MT76_INIT"; then
+              echo "TX_POWER_PATCH_OK"
+              grep -n "eep\[index\] = 0x14" "$MT76_INIT"
+            else
+              echo "TX_POWER_PATCH_FAILED"
+              exit 1
+            fi
+          else
+            echo "TX_POWER_PATCH_FAILED: init.c not found"
+            find build_dir -maxdepth 2 -type d -name "mt76*" 2>/dev/null | head -5
+            exit 1
+          fi
+
       - name: Compile the OpenWrt
         id: compile
         run: |

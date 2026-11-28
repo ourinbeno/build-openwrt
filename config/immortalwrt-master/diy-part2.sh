@@ -43,23 +43,8 @@ CONFIG_PACKAGE_luci-theme-argon=y
 EOF
 
 # ------------------------------- mt7615 功率补丁 -------------------------------
-MT76_INIT=$(find . -path "*mt7615/init.c" 2>/dev/null | head -1)
-echo "mt76 init.c => ${MT76_INIT}"
+# 补丁改由 workflow 的 "Prepare mt76 and patch txpower" 步骤应用
+# 原因：此阶段 mt76 源码还未解压到 build_dir，无法直接修改
+echo "mt7615 补丁将在 prepare 阶段应用"
 
-if [ -n "$MT76_INIT" ]; then
-    cp "$MT76_INIT" /tmp/init.c.bak
-    sed -i 's|target_power = max(target_power, eep\[index\]);|eep[index] = 0x14; target_power = max(target_power, eep[index]);|' "$MT76_INIT"
-    if grep -q "eep\[index\] = 0x14" "$MT76_INIT"; then
-        echo "PATCH OK:"
-        grep -n "eep\[index\] = 0x14" "$MT76_INIT"
-    else
-        echo "PATCH FAILED — 源码结构与预期不符，回滚并中止编译"
-        cp /tmp/init.c.bak "$MT76_INIT"
-        exit 1
-    fi
-else
-    echo "PATCH FAILED — 找不到 mt7615/init.c"
-    exit 1
-fi
-
-echo "K2P 配置与补丁准备完成"
+echo "K2P 配置准备完成"
